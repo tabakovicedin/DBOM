@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" type="image/png" href="/static/logo.png">
+    <title>{{ title }} - Dependent Boot Order Manager</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+    <!-- LOGIN VIEW -->
+    <main id="login-view" class="login-view" hidden>
+        <div class="login-theme">
+            <button class="icon-button" id="login-theme-toggle" title="Toggle theme">☼</button>
+        </div>
+
+        <section class="login-panel">
+            <div class="login-brand">
+                <div class="brand-icon">
+                    <img src="/static/logo.png" alt="DBOM logo">
+                </div>
+                <div class="brand-text">
+                    <strong>DBOM</strong>
+                    <span>Dependent Boot Order Manager</span>
+                </div>
+            </div>
+
+            <div class="login-heading">
+                <h1>Sign in</h1>
+                <p>Authenticate using your Proxmox account.</p>
+            </div>
+
+            <form id="login-form">
+                <div class="login-field">
+                    <label for="login-username">Username</label>
+                    <input id="login-username" name="username"
+                           type="text" autocomplete="username"
+                           placeholder="Proxmox username" required autofocus>
+                </div>
+
+                <div class="login-field">
+                    <label for="login-password">Password</label>
+                    <input id="login-password" name="password"
+                           type="password" autocomplete="current-password"
+                           placeholder="Password" required>
+                </div>
+
+                <div class="login-field">
+                    <label for="login-realm">Authentication realm</label>
+                    <select id="login-realm" name="realm">
+                        <option value="pam">Linux PAM authentication</option>
+                        <option value="pve">Proxmox VE authentication</option>
+                    </select>
+                </div>
+
+                <div id="login-error" class="login-error"
+                     role="alert" hidden></div>
+
+                <button id="login-submit" class="login-button" type="submit">
+                    Sign in
+                </button>
+            </form>
+
+            <div class="login-footer">
+                <span class="connection-indicator"></span>
+                Secure connection to Proxmox
+            </div>
+        </section>
+
+        <div class="login-version">DBOM · Dependent Boot Order Manager</div>
+    </main>
+
+
+    <!-- MAIN APPLICATION -->
+    <div id="app-shell" hidden>
+
+        <header class="topbar">
+            <div class="brand">
+                <div class="brand-icon">
+                    <img src="/static/logo.png" alt="DBOM logo">
+                </div>
+                <div class="brand-text">
+                    <strong>DBOM</strong>
+                    <span>Dependent Boot Order Manager</span>
+                </div>
+            </div>
+
+            <div class="topbar-center">
+                <span class="node-icon">▣</span>
+                <span>{{ hostname[0]|upper }}{{ hostname[1:] }}</span>
+                <span class="topbar-divider">/</span>
+                <span class="muted">Node</span>
+            </div>
+
+            <div class="topbar-right">
+                <span class="connection-indicator"></span>
+                <span id="authenticated-user" class="muted"></span>
+                <button class="icon-button" id="theme-toggle" title="Toggle theme">☼</button>
+                <button class="logout-button" id="logout-button">Log out</button>
+            </div>
+        </header>
+
+
+        <main class="workspace">
+
+            <!-- DEPENDENCY TREE -->
+            <section class="sidebar">
+                <div class="section-heading">
+                    <div>
+                        <h2>Startup dependencies</h2>
+                        <p>Define the order in which services become available.</p>
+                    </div>
+
+                    <button class="icon-button add-button"
+                            id="add-dependency-button"
+                            title="Add dependency">+</button>
+                </div>
+
+                <div class="tree">
+
+                    <div class="tree-section-label">PRIMARY DEPENDENCY</div>
+
+                    <div id="primary-dependency">
+                        <div class="empty-tree-message">
+                            No primary dependency configured.
+                        </div>
+                    </div>
+
+                    <div class="tree-separator">
+                        <span>STARTUP ORDER</span>
+                    </div>
+
+                    <div id="dependency-list">
+                        <div class="empty-tree-message">
+                            No startup dependencies configured.
+                        </div>
+                    </div>
+
+                    <div class="tree-footer">
+                        <span class="muted">Drag items to change startup order</span>
+                    </div>
+
+                </div>
+            </section>
+
+
+            <!-- CONFIGURATION PANEL -->
+            <section class="main-panel">
+
+                <div class="panel-toolbar">
+                    <div class="breadcrumbs">
+                        <span>Configuration</span>
+                        <span class="breadcrumb-separator">›</span>
+                        <strong id="breadcrumb-name">No selection</strong>
+                    </div>
+
+                    <div class="config-status">
+                        <span id="configuration-state">NOT CONFIGURED</span>
+                    </div>
+                </div>
+
+
+                <div class="panel-content" id="configuration-panel">
+
+                    <!-- EMPTY STATE -->
+                    <div id="configuration-empty" class="empty-state">
+                        <div class="empty-state-icon">▤</div>
+                        <h2>No configuration found</h2>
+                        <p>
+                            DBOM does not have a configuration file yet.
+                            Add dependencies to begin configuring startup order.
+                        </p>
+                    </div>
+
+
+                    <!-- GLOBAL CONFIGURATION -->
+                    <div id="global-settings" class="config-section" hidden>
+                        <div class="config-heading">
+                            <h3>General settings</h3>
+                            <span class="section-line"></span>
+                        </div>
+
+                        <div class="field-grid">
+                            <div class="field">
+                                <label for="configuration-enabled">DBOM startup management</label>
+                                <select id="configuration-enabled">
+                                    <option value="true">Enabled</option>
+                                    <option value="false">Disabled</option>
+                                </select>
+                                <span class="field-help">
+                                    When enabled, DBOM manages the configured startup dependencies.
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="config-actions">
+                            <span class="muted" id="global-save-message"></span>
+                            <button class="save-button" id="save-global-button" disabled>
+                                Save changes
+                            </button>
+                        </div>
+                    </div>
+
+
+                    <!-- SELECTED DEPENDENCY -->
+                    <div id="dependency-details" hidden>
+
+                        <div class="dependency-title">
+                            <div class="large-item-icon" id="detail-icon"></div>
+                            <div>
+                                <h1 id="detail-name"></h1>
+                                <p id="detail-description"></p>
+                            </div>
+                        </div>
+
+
+                        <!-- GENERAL SETTINGS -->
+                        <div class="config-section">
+                            <div class="config-heading">
+                                <h3>General</h3>
+                                <span class="section-line"></span>
+                            </div>
+
+                            <div class="field-grid" id="general-fields">
+
+                                <div class="field">
+                                    <label for="dependency-name">Name</label>
+                                    <input id="dependency-name" type="text"
+                                           placeholder="Dependency name">
+                                </div>
+
+                                <div class="field">
+                                    <label for="dependency-type">Dependency type</label>
+                                    <select id="dependency-type">
+                                        <option value="remote">Remote service</option>
+                                        <option value="local">Local Proxmox guest</option>
+                                    </select>
+                                </div>
+
+                                <div class="field" id="guest-type-field" hidden>
+                                    <label for="dependency-guest-type">Guest type</label>
+                                    <select id="dependency-guest-type">
+                                        <option value="qemu">QEMU virtual machine</option>
+                                        <option value="lxc">LXC container</option>
+                                    </select>
+                                </div>
+
+                                <div class="field" id="vmid-field" hidden>
+                                    <label for="dependency-vmid">VM ID</label>
+                                    <input id="dependency-vmid" type="number"
+                                           min="100" max="999999999"
+                                           placeholder="Proxmox guest ID">
+                                </div>
+
+                            </div>
+                        </div>
+
+
+                        <!-- HEALTH CHECK -->
+                        <div class="config-section">
+                            <div class="config-heading">
+                                <h3>Health check</h3>
+                                <span class="section-line"></span>
+                            </div>
+
+                            <div class="field-grid" id="health-check-fields">
+
+                                <div class="field">
+                                    <label for="health-check-type">Check type</label>
+                                    <select id="health-check-type">
+                                        <option value="tcp">TCP connection</option>
+                                        <option value="http">HTTP / HTTPS</option>
+                                        <option value="smb">SMB service</option>
+                                        <option value="dns">DNS resolution</option>
+                                    </select>
+                                </div>
+
+                                <div class="field">
+                                    <label for="health-check-ip">IP address</label>
+                                    <input id="health-check-ip" type="text"
+                                           placeholder="10.0.0.1">
+                                </div>
+
+                                <div class="field" id="health-check-port-field">
+                                    <label for="health-check-port">Port</label>
+                                    <input id="health-check-port" type="number"
+                                           min="1" max="65535"
+                                           placeholder="Port number">
+                                </div>
+
+                                <div class="field" id="health-check-scheme-field" hidden>
+                                    <label for="health-check-scheme">Protocol</label>
+                                    <select id="health-check-scheme">
+                                        <option value="http">HTTP</option>
+                                        <option value="https">HTTPS</option>
+                                    </select>
+                                </div>
+
+                                <div class="field" id="health-check-path-field" hidden>
+                                    <label for="health-check-path">Request path</label>
+                                    <input id="health-check-path" type="text"
+                                           placeholder="/">
+                                </div>
+
+                                <div class="field" id="health-check-status-field" hidden>
+                                    <label for="health-check-status">Expected HTTP status</label>
+                                    <input id="health-check-status" type="number"
+                                           min="100" max="599"
+                                           placeholder="200">
+                                </div>
+
+                                <div class="field" id="health-check-hostname-field" hidden>
+                                    <label for="health-check-hostname">Hostname to resolve</label>
+                                    <input id="health-check-hostname" type="text"
+                                           placeholder="pfsense.homelab.lan">
+                                </div>
+
+                                <div class="field" id="health-check-record-field" hidden>
+                                    <label for="health-check-record">DNS record type</label>
+                                    <select id="health-check-record">
+                                        <option value="A">A</option>
+                                        <option value="AAAA">AAAA</option>
+                                    </select>
+                                </div>
+
+                                <div class="field" id="health-check-expected-field" hidden>
+                                    <label for="health-check-expected">Expected DNS value</label>
+                                    <input id="health-check-expected" type="text"
+                                           placeholder="Optional expected address">
+                                </div>
+
+                            </div>
+
+                            <p class="field-help">
+                                DBOM waits until the configured health check succeeds.
+                                Dependencies are never skipped because of a timeout.
+                            </p>
+                        </div>
+
+
+                        <!-- PRIMARY DEPENDENCY NOTICE -->
+                        <div class="config-section primary-notice"
+                             id="primary-notice" hidden>
+                            <span class="notice-icon">⌑</span>
+                            <div>
+                                <strong>Primary dependency</strong>
+                                <p>
+                                    This dependency is always checked first
+                                    and cannot be reordered.
+                                </p>
+                            </div>
+                        </div>
+
+
+                        <!-- DEPENDENCY ACTIONS -->
+                        <div class="config-actions" id="dependency-actions">
+                            <div class="action-left">
+                                <button class="secondary-button"
+                                        id="remove-dependency-button">
+                                    Remove dependency
+                                </button>
+                                <span class="muted" id="dependency-save-message"></span>
+                            </div>
+
+                            <button class="save-button"
+                                    id="save-dependency-button" disabled>
+                                Save changes
+                            </button>
+                        </div>
+
+                    </div>
+                </div>
+            </section>
+
+        </main>
+
+
+        <!-- RUNTIME STATUS -->
+        <footer class="runtime-bar">
+
+            <div class="runtime-heading">
+                <span class="runtime-indicator"></span>
+                <strong>Runtime status</strong>
+                <span class="runtime-state" id="runtime-state">NOT CONNECTED</span>
+            </div>
+
+            <div class="runtime-message">
+                <span class="muted" id="runtime-message">
+                    The DBOM engine has not been started.
+                </span>
+            </div>
+
+            <div class="runtime-copyright">
+                © 2026 Edin Tabaković · Dependent Boot Order Manager
+            </div>
+			
+			<div></div>
+
+            <div class="runtime-meta">
+                <span>
+                    Waiting time:
+                    <strong id="runtime-waiting">—</strong>
+                </span>
+
+                <span>
+                    Last successful dependency:
+                    <strong id="runtime-last-success">—</strong>
+                </span>
+            </div>
+
+        </footer>
+
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>

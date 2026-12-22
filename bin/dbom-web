@@ -1,0 +1,62 @@
+#!/opt/dbom/venv/bin/python3
+
+import configparser
+import os
+import sys
+from pathlib import Path
+
+
+CONFIG_FILE = Path("/etc/dbom/dbom.conf")
+
+
+def main():
+    config = configparser.ConfigParser()
+
+    if not CONFIG_FILE.is_file():
+        sys.exit(f"DBOM configuration not found: {CONFIG_FILE}")
+
+    try:
+        config.read(CONFIG_FILE)
+
+        settings = config["DBOM"]
+
+        host = settings.get("host", "127.0.0.1")
+        port = settings.getint("port", 9006)
+        https = settings.getboolean("https", True)
+
+        command = [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "dbom.web.app:app",
+            "--host", host,
+            "--port", str(port),
+        ]
+
+        if https:
+            certificate = settings["certificate"]
+            private_key = settings["private_key"]
+
+            if not Path(certificate).is_file():
+                raise ValueError(
+                    f"Certificate not found: {certificate}"
+                )
+
+            if not Path(private_key).is_file():
+                raise ValueError(
+                    f"Private key not found: {private_key}"
+                )
+
+            command.extend([
+                "--ssl-certfile", certificate,
+                "--ssl-keyfile", private_key,
+            ])
+
+        os.execv(sys.executable, command)
+
+    except (KeyError, ValueError, configparser.Error) as exc:
+        sys.exit(f"Invalid DBOM configuration: {exc}")
+
+
+if __name__ == "__main__":
+    main()

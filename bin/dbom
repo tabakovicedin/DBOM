@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+# Make the DBOM package available when launched from /opt/dbom/bin.
+PROJECT_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(PROJECT_DIR))
+
+from dbom.config import load_config
+from dbom.validator import ConfigurationError
+from dbom.orchestrator import run
+from dbom.status import STATUS_FILE
+
+
+def command_start(args):
+    try:
+        result = run(args.config)
+        return 0 if result is not False else 0
+
+    except Exception as exc:
+        print(f"DBOM startup failed: {exc}", file=sys.stderr)
+        return 1
+
+
+def command_validate(args):
+    try:
+        config = load_config(args.config)
+
+        if config is None:
+            print("DBOM: No configuration found.")
+            print("Orchestration inactive.")
+            return 0
+
+        print("DBOM: Configuration valid.")
+        print(f"Enabled: {config.enabled}")
+        print(f"Dependencies: {len(config.dependencies)}")
+        print(f"Primary dependency: {'Yes' if config.primary_dependency else 'No'}")
+        print(f"Orchestration active: {config.active}")
+
+        return 0
+
+    except ConfigurationError as exc:
+        print(f"DBOM CONFIGURATION ERROR:\n{exc}", file=sys.stderr)
+        return 1
+
+
+def command_status(args):
+    if not STATUS_FILE.exists():
+        print("DBOM status is unavailable. No runtime status file exists.")
+        return 0
+
+    try:
+        with STATUS_FILE.open("r", encoding="utf-8") as file:
+            status = json.load(file)
+
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"Cannot read DBOM status: {exc}", file=sys.stderr)
+        return 1
+
+    print(f"State: {status.get('state', 'unknown')}")
+    print(f"Message: {status.get('message', '')}")
+
+    dependency = status.get("current_dependency")
+    if dependency:
+        print(f"Current dependency: {dependency}")
+
+    if status.get("dependency_type"):
+        print(f"Dependency type: {status['dependency_type']}")
+
+    if status.get("vmid") is not None:
+        print(f"VMID: {status['vmid']}")
+
+    if status.get("operation"):
+        print(f"Operation: {status['operation']}")
+
+    if status.get("guest_running") is not None:
+        print(f"Guest running: {status['guest_running']}")
+
+    if status.get("service_ready") is not None:
+        print(f"Service ready: {status['service_ready']}")
+
+    waiting_since = status.get("waiting_since")
+    if waiting_since is not None:
+        elapsed = max(0, int(time.time() - waiting_since))
+        print(f"Waiting time: {elapsed} seconds")
+
+    if status.get("last_successful_dependency"):
+        print(
+            "Last successful dependency: "
+            f"{status['last_successful_dependency']}"
+        )
+
+    if status.get("updated_at"):
+        print(f"Last updated: {status['updated_at']}")
+
+    return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Dependent Boot Order Manager"
+    )
+
+    subparsers = parser.add_subparsers(
+        dest="command",
+        required=True,
+    )
+
+    start_parser = subparsers.add_parser(
+        "start",
+        help="Run the startup orchestrator",
+    )
+    start_parser.add_argument(
+        "--config",
+        default="/etc/dbom.json",
+        help="Configuration file path",
+    )
+    start_parser.set_defaults(func=command_start)
+
+    validate_parser = subparsers.add_parser(
+        "validate",
+        help="Validate DBOM configuration",
+    )
+    validate_parser.add_argument(
+        "--config",
+        default="/etc/dbom.json",
+        help="Configuration file path",
+    )
+    validate_parser.set_defaults(func=command_validate)
+
+    status_parser = subparsers.add_parser(
+        "status",
+        help="Display current runtime status",
+    )
+    status_parser.set_defaults(func=command_status)
+
+    args = parser.parse_args()
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

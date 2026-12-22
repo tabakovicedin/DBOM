@@ -1,0 +1,17 @@
+[Unit]
+Description=DBOM Web Interface
+After=network.target pve-cluster.service
+Wants=pve-cluster.service
+
+[Service]
+Type=simple
+User=dbom
+Group=dbom
+SupplementaryGroups=www-data
+WorkingDirectory=/opt/dbom
+ExecStart=/opt/dbom/venv/bin/python /opt/dbom/bin/dbom-web
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
