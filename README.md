@@ -16,7 +16,7 @@ DBOM supports several types of health checks to verify that required services ar
 
 - **TCP Port Check** – Verifies that a specified TCP port is accepting connections.
 - **SMB Negotiation Check** – Verifies SMB connectivity and performs dialect negotiation.
-- **HTTP/HTTPS Check** – Sends an HTTP or HTTPS request and validates the configured HTTP status code on the IP address.
+- **HTTP/HTTPS Check** – Sends an HTTP or HTTPS request and validates the configured HTTP status code.
 - **DNS Check** – Verifies DNS availability, with optional FQDN resolution and expected-value validation.
 
 ### Dependency Management
